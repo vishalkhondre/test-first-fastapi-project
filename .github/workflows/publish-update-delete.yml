@@ -1,0 +1,17 @@
+name: Publish verified update and delete checkpoint
+on:
+  push:
+    branches: [publish/ch12]
+    paths: [.github/workflows/publish-update-delete.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 0e61ab4425af2c7a0d057da761c758492059b713
+      - run: |
+          test "$(git rev-parse HEAD)" = "0e61ab4425af2c7a0d057da761c758492059b713"
+          git push --atomic origin HEAD:refs/heads/ch-update-and-delete HEAD:refs/tags/ch-update-and-delete
