@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from app.db import SessionDep
 from app.evaluation import FlagState, evaluate
 from app.models import Flag
-from app.schemas import EvaluationRead, FlagCreate, FlagRead, FlagSwitch
+from app.schemas import EvaluationRead, FlagCreate, FlagRead, FlagSwitch, RolloutChange
 
 router = APIRouter(prefix="/flags", tags=["flags"])
 
@@ -47,9 +47,14 @@ async def read_flag(key: str, session: SessionDep) -> Flag:
 
 
 @router.patch("/{key}", response_model=FlagRead)
-async def switch_flag(key: str, payload: FlagSwitch, session: SessionDep) -> Flag:
+async def update_flag(
+    key: str, payload: FlagSwitch | RolloutChange, session: SessionDep
+) -> Flag:
     flag = await require_flag(key, session)
-    flag.enabled = payload.enabled
+    if isinstance(payload, FlagSwitch):
+        flag.enabled = payload.enabled
+    else:
+        flag.rollout = payload.rollout
     await session.commit()
     await session.refresh(flag)
     return flag
@@ -65,13 +70,18 @@ async def delete_flag(key: str, session: SessionDep) -> Response:
 
 @router.get("/{key}/evaluation", response_model=EvaluationRead)
 async def evaluate_flag(
-    key: str, session: SessionDep, group: str | None = None
+    key: str, session: SessionDep, group: str | None = None, user_id: str | None = None
 ) -> EvaluationRead:
     flag = await session.scalar(select(Flag).where(Flag.key == key))
     state = (
-        FlagState(key=flag.key, enabled=flag.enabled, target_group=flag.target_group)
+        FlagState(
+            key=flag.key,
+            enabled=flag.enabled,
+            target_group=flag.target_group,
+            rollout=flag.rollout,
+        )
         if flag
         else None
     )
-    decision = evaluate(state, group)
+    decision = evaluate(state, group, user_id)
     return EvaluationRead(key=key, enabled=decision.enabled, reason=decision.reason)
