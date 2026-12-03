@@ -1,0 +1,17 @@
+name: Publish verified targeting rules checkpoint
+on:
+  push:
+    branches: [publish/ch13]
+    paths: [.github/workflows/publish-targeting.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 08521daebc7f86d70315e81723750ae1ae4f187f
+      - run: |
+          test "$(git rev-parse HEAD)" = "08521daebc7f86d70315e81723750ae1ae4f187f"
+          git push --atomic origin HEAD:refs/heads/ch-targeting-rules HEAD:refs/tags/ch-targeting-rules
