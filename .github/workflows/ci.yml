@@ -29,3 +29,47 @@ jobs:
       - name: Stop the services
         if: always()
         run: docker compose down
+
+  package:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build and save the release image
+        shell: bash
+        run: |
+          docker build -f Dockerfile.release -t "flagpost:$GITHUB_SHA" .
+          docker image inspect "flagpost:$GITHUB_SHA" --format '{{.Id}}'
+          docker save "flagpost:$GITHUB_SHA" | gzip > "$RUNNER_TEMP/flagpost.tar.gz"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flagpost-image
+          path: ${{ runner.temp }}/flagpost.tar.gz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RELEASE: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: flagpost-image
+          path: ${{ runner.temp }}
+      - name: Load the saved image and deploy
+        run: |
+          docker load -i "$RUNNER_TEMP/flagpost.tar.gz"
+          sh deploy.sh
+      - name: Stop the practice deployment
+        if: always()
+        run: docker compose -p flagpost-release -f compose.release.yaml down
