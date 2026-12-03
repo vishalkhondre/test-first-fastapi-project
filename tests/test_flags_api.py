@@ -95,3 +95,63 @@ async def test_disabled_flag_is_not_missing(client):
         "enabled": False,
         "reason": "flag_disabled",
     }
+
+
+async def test_switch_flag_without_losing_description(client):
+    created = await client.post(
+        "/flags", json={"key": "new-checkout", "description": "Fewer steps"}
+    )
+    assert created.status_code == 201
+
+    for enabled, reason in [(True, "flag_enabled"), (False, "flag_disabled")]:
+        changed = await client.patch("/flags/new-checkout", json={"enabled": enabled})
+        assert changed.status_code == 200
+        assert changed.json() == {**created.json(), "enabled": enabled}
+
+        decision = await client.get("/flags/new-checkout/evaluation")
+        assert decision.status_code == 200
+        assert decision.json()["reason"] == reason
+        assert decision.json()["enabled"] is enabled
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [{}, {"enabled": None}, {"enabled": "false"}, {"enabled": True, "key": "other"}],
+)
+async def test_reject_invalid_switch(client, payload):
+    created = await client.post("/flags", json={"key": "new-checkout"})
+    assert created.status_code == 201
+    response = await client.patch("/flags/new-checkout", json=payload)
+    assert response.status_code == 422
+    saved = await client.get("/flags/new-checkout")
+    assert saved.json() == created.json()
+
+
+async def test_switch_unknown_flag(client):
+    response = await client.patch("/flags/missing", json={"enabled": True})
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Flag 'missing' not found"}
+
+
+async def test_delete_flag_and_check_what_remains(client):
+    for key in ["new-checkout", "dark-mode"]:
+        created = await client.post("/flags", json={"key": key, "enabled": True})
+        assert created.status_code == 201
+
+    deleted = await client.delete("/flags/new-checkout")
+    assert deleted.status_code == 204
+    assert deleted.content == b""
+
+    assert (await client.get("/flags/new-checkout")).status_code == 404
+    assert (await client.get("/flags/dark-mode")).status_code == 200
+    decision = await client.get("/flags/new-checkout/evaluation")
+    assert decision.status_code == 200
+    assert decision.json() == {
+        "key": "new-checkout",
+        "enabled": False,
+        "reason": "flag_not_found",
+    }
+
+    again = await client.delete("/flags/new-checkout")
+    assert again.status_code == 404
+    assert again.json() == {"detail": "Flag 'new-checkout' not found"}
