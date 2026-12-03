@@ -1,0 +1,17 @@
+name: Publish verified evaluation log checkpoint
+on:
+  push:
+    branches: [publish/ch16]
+    paths: [.github/workflows/publish-history.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 871873d71d5ec8f42786086f7b40090064b46214
+      - run: |
+          test "$(git rev-parse HEAD)" = "871873d71d5ec8f42786086f7b40090064b46214"
+          git push --atomic origin HEAD:refs/heads/ch-evaluation-log HEAD:refs/tags/ch-evaluation-log
