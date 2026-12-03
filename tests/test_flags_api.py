@@ -1,0 +1,59 @@
+import pytest
+
+pytestmark = pytest.mark.anyio
+
+
+async def test_create_flag_returns_the_new_flag(client):
+    response = await client.post(
+        "/flags", json={"key": "new-checkout", "description": "The redesigned checkout"}
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["key"] == "new-checkout"
+    assert body["description"] == "The redesigned checkout"
+    assert body["enabled"] is False
+    assert body["created_at"]
+
+
+async def test_create_flag_rejects_a_duplicate_key(client):
+    await client.post("/flags", json={"key": "new-checkout"})
+
+    response = await client.post("/flags", json={"key": "new-checkout"})
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "A flag with key 'new-checkout' already exists"}
+
+
+@pytest.mark.parametrize("key", ["New-Checkout", "new checkout", "-new", "x", ""])
+async def test_create_flag_rejects_an_invalid_key(client, key):
+    response = await client.post("/flags", json={"key": key})
+
+    assert response.status_code == 422
+
+
+async def test_read_flag_returns_the_flag(client):
+    await client.post("/flags", json={"key": "new-checkout", "enabled": True})
+
+    response = await client.get("/flags/new-checkout")
+
+    assert response.status_code == 200
+    assert response.json()["key"] == "new-checkout"
+    assert response.json()["enabled"] is True
+
+
+async def test_read_flag_returns_404_for_an_unknown_key(client):
+    response = await client.get("/flags/no-such-flag")
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Flag 'no-such-flag' not found"}
+
+
+async def test_list_flags_returns_flags_ordered_by_key(client):
+    await client.post("/flags", json={"key": "search-v2"})
+    await client.post("/flags", json={"key": "dark-mode"})
+
+    response = await client.get("/flags")
+
+    assert response.status_code == 200
+    assert [flag["key"] for flag in response.json()] == ["dark-mode", "search-v2"]

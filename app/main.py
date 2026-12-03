@@ -1,9 +1,11 @@
 from fastapi import FastAPI
 from sqlalchemy import text
 
+from app.api import flags
 from app.db import SessionDep
 
 app = FastAPI(title="Flagpost")
+app.include_router(flags.router)
 
 
 @app.get("/health")

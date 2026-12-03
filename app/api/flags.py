@@ -1,0 +1,41 @@
+from fastapi import APIRouter, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from app.db import SessionDep
+from app.models import Flag
+from app.schemas import FlagCreate, FlagRead
+
+router = APIRouter(prefix="/flags", tags=["flags"])
+
+
+@router.post("", response_model=FlagRead, status_code=status.HTTP_201_CREATED)
+async def create_flag(payload: FlagCreate, session: SessionDep) -> Flag:
+    flag = Flag(**payload.model_dump())
+    session.add(flag)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"A flag with key '{payload.key}' already exists",
+        ) from None
+    await session.refresh(flag)
+    return flag
+
+
+@router.get("", response_model=list[FlagRead])
+async def list_flags(session: SessionDep) -> list[Flag]:
+    result = await session.scalars(select(Flag).order_by(Flag.key))
+    return list(result)
+
+
+@router.get("/{key}", response_model=FlagRead)
+async def read_flag(key: str, session: SessionDep) -> Flag:
+    flag = await session.scalar(select(Flag).where(Flag.key == key))
+    if flag is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Flag '{key}' not found"
+        )
+    return flag
