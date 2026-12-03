@@ -6,6 +6,7 @@ from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from app import db
 from app.db import get_session
 from app.main import app
 from app.models import Base
@@ -29,13 +30,15 @@ def anyio_backend() -> str:
 
 
 @pytest.fixture
-async def session() -> AsyncIterator[AsyncSession]:
+async def session(monkeypatch) -> AsyncIterator[AsyncSession]:
     """A session on the test database, with empty tables for every test."""
     engine = create_async_engine(checked_test_url(), poolclass=NullPool)
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.drop_all)
         await connection.run_sync(Base.metadata.create_all)
-    async with async_sessionmaker(engine, expire_on_commit=False)() as session:
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    monkeypatch.setattr(db, "SessionFactory", factory)
+    async with factory() as session:
         yield session
     await engine.dispose()
 
