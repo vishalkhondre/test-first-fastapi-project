@@ -26,6 +26,7 @@ dev = [
 
 [tool.coverage.run]
 branch = true
+concurrency = ["thread", "greenlet"]
 source = ["app"]
 
 [tool.coverage.report]
