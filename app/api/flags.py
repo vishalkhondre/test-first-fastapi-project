@@ -1,11 +1,11 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.db import SessionDep
 from app.evaluation import FlagState, evaluate
 from app.models import Flag
-from app.schemas import EvaluationRead, FlagCreate, FlagRead
+from app.schemas import EvaluationRead, FlagCreate, FlagRead, FlagSwitch
 
 router = APIRouter(prefix="/flags", tags=["flags"])
 
@@ -32,14 +32,35 @@ async def list_flags(session: SessionDep) -> list[Flag]:
     return list(result)
 
 
-@router.get("/{key}", response_model=FlagRead)
-async def read_flag(key: str, session: SessionDep) -> Flag:
+async def require_flag(key: str, session: SessionDep) -> Flag:
     flag = await session.scalar(select(Flag).where(Flag.key == key))
     if flag is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=f"Flag '{key}' not found"
         )
     return flag
+
+
+@router.get("/{key}", response_model=FlagRead)
+async def read_flag(key: str, session: SessionDep) -> Flag:
+    return await require_flag(key, session)
+
+
+@router.patch("/{key}", response_model=FlagRead)
+async def switch_flag(key: str, payload: FlagSwitch, session: SessionDep) -> Flag:
+    flag = await require_flag(key, session)
+    flag.enabled = payload.enabled
+    await session.commit()
+    await session.refresh(flag)
+    return flag
+
+
+@router.delete("/{key}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_flag(key: str, session: SessionDep) -> Response:
+    flag = await require_flag(key, session)
+    await session.delete(flag)
+    await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/{key}/evaluation", response_model=EvaluationRead)

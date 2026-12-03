@@ -25,3 +25,9 @@ class EvaluationRead(BaseModel):
     key: str
     enabled: bool
     reason: str
+
+
+class FlagSwitch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = Field(strict=True)
