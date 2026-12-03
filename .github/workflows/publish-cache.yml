@@ -1,0 +1,17 @@
+name: Publish verified faster pipeline checkpoint
+on:
+  push:
+    branches: [publish/ch17]
+    paths: [.github/workflows/publish-cache.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 7d84ee6b4754ed0f46e0c932cefb16ad34a84930
+      - run: |
+          test "$(git rev-parse HEAD)" = "7d84ee6b4754ed0f46e0c932cefb16ad34a84930"
+          git push --atomic origin HEAD:refs/heads/ch-faster-pipeline HEAD:refs/tags/ch-faster-pipeline
