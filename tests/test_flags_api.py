@@ -22,7 +22,9 @@ async def test_create_flag_rejects_a_duplicate_key(client):
     response = await client.post("/flags", json={"key": "new-checkout"})
 
     assert response.status_code == 409
-    assert response.json() == {"detail": "A flag with key 'new-checkout' already exists"}
+    assert response.json() == {
+        "detail": "A flag with key 'new-checkout' already exists"
+    }
 
 
 @pytest.mark.parametrize("key", ["New-Checkout", "new checkout", "-new", "x", ""])
@@ -80,4 +82,16 @@ async def test_evaluate_reports_an_unknown_flag_as_off(client):
         "key": "no-such-flag",
         "enabled": False,
         "reason": "flag_not_found",
+    }
+
+
+async def test_disabled_flag_is_not_missing(client):
+    created = await client.post("/flags", json={"key": "new-checkout"})
+    assert created.status_code == 201
+    response = await client.get("/flags/new-checkout/evaluation")
+    assert response.status_code == 200
+    assert response.json() == {
+        "key": "new-checkout",
+        "enabled": False,
+        "reason": "flag_disabled",
     }

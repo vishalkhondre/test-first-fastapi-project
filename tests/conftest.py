@@ -10,10 +10,16 @@ from app.db import get_session
 from app.main import app
 from app.models import Base
 
-TEST_DATABASE_URL = os.environ.get(
-    "TEST_DATABASE_URL",
-    "postgresql+asyncpg://postgres:postgres@localhost:5432/flagpost_test",
-)
+LOCAL_DB = "postgresql+asyncpg://postgres:postgres@db:5432/"
+
+
+def checked_test_url() -> str:
+    if (
+        os.getenv("DATABASE_URL") != LOCAL_DB + "flagpost"
+        or os.getenv("TEST_DATABASE_URL") != LOCAL_DB + "flagpost_test"
+    ):
+        raise RuntimeError("Use the course Compose databases for API tests")
+    return LOCAL_DB + "flagpost_test"
 
 
 @pytest.fixture
@@ -25,7 +31,7 @@ def anyio_backend() -> str:
 @pytest.fixture
 async def session() -> AsyncIterator[AsyncSession]:
     """A session on the test database, with empty tables for every test."""
-    engine = create_async_engine(TEST_DATABASE_URL, poolclass=NullPool)
+    engine = create_async_engine(checked_test_url(), poolclass=NullPool)
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.drop_all)
         await connection.run_sync(Base.metadata.create_all)
