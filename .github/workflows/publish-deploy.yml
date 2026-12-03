@@ -1,0 +1,17 @@
+name: Publish verified deployment checkpoint
+on:
+  push:
+    branches: [publish/ch11]
+    paths: [.github/workflows/publish-deploy.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 0ddb5958c75b4e19342905c319d04e88f6e0c9ca
+      - run: |
+          test "$(git rev-parse HEAD)" = "0ddb5958c75b4e19342905c319d04e88f6e0c9ca"
+          git push --atomic origin HEAD:refs/heads/ch-production-image-and-deploy HEAD:refs/tags/ch-production-image-and-deploy
