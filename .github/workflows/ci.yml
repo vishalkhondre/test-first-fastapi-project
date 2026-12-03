@@ -38,10 +38,19 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Build and save the release image
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the release image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.release
+          tags: flagpost:${{ github.sha }}
+          load: true
+          cache-from: type=gha,scope=flagpost-release
+          cache-to: type=gha,scope=flagpost-release,mode=max
+      - name: Check and save the release image
         shell: bash
         run: |
-          docker build -f Dockerfile.release -t "flagpost:$GITHUB_SHA" .
           sh check-image.sh "flagpost:$GITHUB_SHA"
           docker image inspect "flagpost:$GITHUB_SHA" --format '{{.Id}}'
           docker save "flagpost:$GITHUB_SHA" | gzip > "$RUNNER_TEMP/flagpost.tar.gz"
