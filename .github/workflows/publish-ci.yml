@@ -1,0 +1,18 @@
+name: Publish verified continuous integration checkpoint
+on:
+  push:
+    branches: [publish/ch10]
+    paths: [.github/workflows/publish-ci.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 1d5f8fbaeeef57b64af3859f66c3614d7b03ec06
+      - name: Create both checkpoint references without overwriting existing work
+        run: |
+          test "$(git rev-parse HEAD)" = "1d5f8fbaeeef57b64af3859f66c3614d7b03ec06"
+          git push --atomic origin HEAD:refs/heads/ch-continuous-integration HEAD:refs/tags/ch-continuous-integration
