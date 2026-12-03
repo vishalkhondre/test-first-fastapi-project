@@ -64,8 +64,14 @@ async def delete_flag(key: str, session: SessionDep) -> Response:
 
 
 @router.get("/{key}/evaluation", response_model=EvaluationRead)
-async def evaluate_flag(key: str, session: SessionDep) -> EvaluationRead:
+async def evaluate_flag(
+    key: str, session: SessionDep, group: str | None = None
+) -> EvaluationRead:
     flag = await session.scalar(select(Flag).where(Flag.key == key))
-    state = FlagState(key=flag.key, enabled=flag.enabled) if flag else None
-    decision = evaluate(state)
+    state = (
+        FlagState(key=flag.key, enabled=flag.enabled, target_group=flag.target_group)
+        if flag
+        else None
+    )
+    decision = evaluate(state, group)
     return EvaluationRead(key=key, enabled=decision.enabled, reason=decision.reason)

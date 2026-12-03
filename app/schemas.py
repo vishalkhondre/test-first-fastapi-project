@@ -7,9 +7,12 @@ KEY_PATTERN = r"^[a-z0-9][a-z0-9-]{1,63}$"
 
 
 class FlagCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     key: str = Field(pattern=KEY_PATTERN, examples=["new-checkout"])
     description: str = ""
     enabled: bool = False
+    target_group: str | None = Field(default=None, pattern=KEY_PATTERN)
 
 
 class FlagRead(BaseModel):
@@ -19,6 +22,7 @@ class FlagRead(BaseModel):
     description: str
     enabled: bool
     created_at: datetime
+    target_group: str | None
 
 
 class EvaluationRead(BaseModel):
