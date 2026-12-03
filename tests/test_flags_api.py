@@ -155,3 +155,40 @@ async def test_delete_flag_and_check_what_remains(client):
     again = await client.delete("/flags/new-checkout")
     assert again.status_code == 404
     assert again.json() == {"detail": "Flag 'new-checkout' not found"}
+
+
+@pytest.mark.parametrize(
+    "params, expected, reason",
+    [
+        ({"group": "staff"}, True, "group_match"),
+        ({"group": "guest"}, False, "group_mismatch"),
+        ({}, False, "group_missing"),
+    ],
+)
+async def test_targeted_checkout(client, params, expected, reason):
+    created = await client.post(
+        "/flags",
+        json={"key": "new-checkout", "enabled": True, "target_group": "staff"},
+    )
+    assert created.status_code == 201
+
+    response = await client.get("/flags/new-checkout/evaluation", params=params)
+    assert response.status_code == 200
+    assert response.json() == {
+        "key": "new-checkout",
+        "enabled": expected,
+        "reason": reason,
+    }
+    saved = await client.get("/flags/new-checkout")
+    assert saved.json()["target_group"] == "staff"
+
+
+@pytest.mark.parametrize(
+    "field, value", [("target_group", ""), ("target_grop", "staff")]
+)
+async def test_reject_bad_target(client, field, value):
+    response = await client.post(
+        "/flags", json={"key": "new-checkout", "enabled": True, field: value}
+    )
+    assert response.status_code == 422
+    assert (await client.get("/flags/new-checkout")).status_code == 404
