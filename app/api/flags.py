@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 
 from app.db import SessionDep
 from app.evaluation import FlagState, evaluate
+from app.history import record_evaluation
 from app.models import Flag
 from app.schemas import EvaluationRead, FlagCreate, FlagRead, FlagSwitch, RolloutChange
 
@@ -71,7 +72,11 @@ async def delete_flag(key: str, session: SessionDep) -> Response:
 
 @router.get("/{key}/evaluation", response_model=EvaluationRead)
 async def evaluate_flag(
-    key: str, session: SessionDep, group: str | None = None, user_id: str | None = None
+    key: str,
+    background_tasks: BackgroundTasks,
+    session: SessionDep,
+    group: str | None = None,
+    user_id: str | None = None,
 ) -> EvaluationRead:
     try:
         flag = await session.scalar(select(Flag).where(Flag.key == key))
@@ -91,4 +96,10 @@ async def evaluate_flag(
         else None
     )
     decision = evaluate(state, group, user_id)
+    background_tasks.add_task(
+        record_evaluation,
+        state.key if state else None,
+        decision.enabled,
+        decision.reason,
+    )
     return EvaluationRead(key=key, enabled=decision.enabled, reason=decision.reason)
