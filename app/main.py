@@ -13,4 +13,5 @@ async def health(session: SessionDep) -> dict[str, str]:
     await session.execute(text("SELECT 1"))
     return {"status": "ok", "database": "ok"}
 
+
 # Chapter 17 cache experiment
