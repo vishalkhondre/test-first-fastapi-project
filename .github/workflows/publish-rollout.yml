@@ -1,0 +1,17 @@
+name: Publish verified percentage rollout checkpoint
+on:
+  push:
+    branches: [publish/ch14]
+    paths: [.github/workflows/publish-rollout.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 6877635a13e46a32e691fd2c1931efc8cda0b525
+      - run: |
+          test "$(git rev-parse HEAD)" = "6877635a13e46a32e691fd2c1931efc8cda0b525"
+          git push --atomic origin HEAD:refs/heads/ch-percentage-rollout HEAD:refs/tags/ch-percentage-rollout
