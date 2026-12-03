@@ -192,3 +192,58 @@ async def test_reject_bad_target(client, field, value):
     )
     assert response.status_code == 422
     assert (await client.get("/flags/new-checkout")).status_code == 404
+
+
+async def test_expand_rollout_without_moving_users(client):
+    path = "/flags/checkout-demo"
+    created = await client.post(
+        "/flags", json={"key": "checkout-demo", "enabled": True}
+    )
+    assert created.status_code == 201
+    for percent, expected in [
+        (10, [True, False]),
+        (11, [True, True]),
+        (0, [False, False]),
+    ]:
+        changed = await client.patch(path, json={"rollout": percent})
+        assert changed.status_code == 200
+        assert changed.json()["rollout"] == percent
+        for user, included in zip(["u3", "u24"], expected, strict=True):
+            result = await client.get(f"{path}/evaluation", params={"user_id": user})
+            assert result.status_code == 200
+            assert result.json()["enabled"] is included
+
+
+async def test_group_before_rollout(client):
+    created = await client.post(
+        "/flags",
+        json={
+            "key": "checkout-demo",
+            "enabled": True,
+            "target_group": "staff",
+            "rollout": 10,
+        },
+    )
+    assert created.status_code == 201
+    path = "/flags/checkout-demo/evaluation"
+    for params, reason in [
+        ({"group": "guest", "user_id": "u3"}, "group_mismatch"),
+        ({"group": "staff"}, "user_missing"),
+        ({"group": "staff", "user_id": "u3"}, "rollout_in"),
+        ({"group": "staff", "user_id": "u24"}, "rollout_out"),
+    ]:
+        response = await client.get(path, params=params)
+        assert response.status_code == 200
+        assert response.json()["reason"] == reason
+
+
+@pytest.mark.parametrize("value", [-1, 101, "10", True, 1.5, None])
+async def test_bad_rollout_leaves_flag_unchanged(client, value):
+    invalid = await client.post("/flags", json={"key": "bad-demo", "rollout": value})
+    assert invalid.status_code == 422
+    created = await client.post("/flags", json={"key": "checkout-demo"})
+    assert created.status_code == 201
+    response = await client.patch("/flags/checkout-demo", json={"rollout": value})
+    assert response.status_code == 422
+    saved = await client.get("/flags/checkout-demo")
+    assert saved.json()["rollout"] == 100
