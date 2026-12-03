@@ -19,3 +19,9 @@ class FlagRead(BaseModel):
     description: str
     enabled: bool
     created_at: datetime
+
+
+class EvaluationRead(BaseModel):
+    key: str
+    enabled: bool
+    reason: str

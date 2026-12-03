@@ -3,8 +3,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.db import SessionDep
+from app.evaluation import FlagState, evaluate
 from app.models import Flag
-from app.schemas import FlagCreate, FlagRead
+from app.schemas import EvaluationRead, FlagCreate, FlagRead
 
 router = APIRouter(prefix="/flags", tags=["flags"])
 
@@ -39,3 +40,11 @@ async def read_flag(key: str, session: SessionDep) -> Flag:
             status_code=status.HTTP_404_NOT_FOUND, detail=f"Flag '{key}' not found"
         )
     return flag
+
+
+@router.get("/{key}/evaluation", response_model=EvaluationRead)
+async def evaluate_flag(key: str, session: SessionDep) -> EvaluationRead:
+    flag = await session.scalar(select(Flag).where(Flag.key == key))
+    state = FlagState(key=flag.key, enabled=flag.enabled) if flag else None
+    decision = evaluate(state)
+    return EvaluationRead(key=key, enabled=decision.enabled, reason=decision.reason)

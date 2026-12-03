@@ -57,3 +57,27 @@ async def test_list_flags_returns_flags_ordered_by_key(client):
 
     assert response.status_code == 200
     assert [flag["key"] for flag in response.json()] == ["dark-mode", "search-v2"]
+
+
+async def test_evaluate_reports_an_enabled_flag_as_on(client):
+    await client.post("/flags", json={"key": "new-checkout", "enabled": True})
+
+    response = await client.get("/flags/new-checkout/evaluation")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "key": "new-checkout",
+        "enabled": True,
+        "reason": "flag_enabled",
+    }
+
+
+async def test_evaluate_reports_an_unknown_flag_as_off(client):
+    response = await client.get("/flags/no-such-flag/evaluation")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "key": "no-such-flag",
+        "enabled": False,
+        "reason": "flag_not_found",
+    }
