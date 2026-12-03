@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 
 from app.db import SessionDep
 from app.evaluation import FlagState, evaluate
@@ -72,7 +73,13 @@ async def delete_flag(key: str, session: SessionDep) -> Response:
 async def evaluate_flag(
     key: str, session: SessionDep, group: str | None = None, user_id: str | None = None
 ) -> EvaluationRead:
-    flag = await session.scalar(select(Flag).where(Flag.key == key))
+    try:
+        flag = await session.scalar(select(Flag).where(Flag.key == key))
+    except SQLAlchemyTimeoutError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Flag lookup timed out",
+        ) from None
     state = (
         FlagState(
             key=flag.key,
